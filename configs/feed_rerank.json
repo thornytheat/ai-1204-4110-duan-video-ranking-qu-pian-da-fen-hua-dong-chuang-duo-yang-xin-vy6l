@@ -1,0 +1,53 @@
+{
+  "slate_size": 10,
+  "ips_debias": {
+    "position_decay_alpha": 0.42,
+    "min_propensity": 0.15,
+    "max_ips_weight": 5.0,
+    "rrf_k": 12.0,
+    "signal_weights": {
+      "finish_rate": 0.40,
+      "like_rate": 0.25,
+      "share_rate": 0.20,
+      "comment_rate": 0.15
+    }
+  },
+  "ctr_watchtime": {
+    "ctr_weight": 0.45,
+    "watchtime_weight": 0.35,
+    "debias_weight": 0.20,
+    "temperature": 1.0,
+    "max_watchtime_sec": 180.0
+  },
+  "viral_decay": {
+    "default_half_life_sec": 7200.0,
+    "max_boost_multiplier": 1.65,
+    "min_boost_multiplier": 1.0,
+    "velocity_damp_coef": 0.08
+  },
+  "author_window_cap": {
+    "lookback_sec": 3600,
+    "max_author_impressions_in_window": 2,
+    "max_topic_impressions_in_window": 3,
+    "min_author_slot_gap": 3,
+    "min_topic_slot_gap": 2,
+    "soft_fatigue_penalty": 0.18
+  },
+  "category_mmr": {
+    "lambda_relevance": 0.72,
+    "sliding_window_size": 4,
+    "max_same_category_in_window": 2,
+    "max_consecutive_same_category": 1
+  },
+  "cold_creator_boost": {
+    "cold_slot_ratio": 0.20,
+    "min_cold_slots": 1,
+    "max_cold_slots": 3,
+    "earliest_slot_index": 2,
+    "tier_weights": {
+      "new_rising": "0.50",
+      "niche_quality": "0.30",
+      "regional_fresh": "0.20"
+    }
+  }
+}

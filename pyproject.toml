@@ -1,0 +1,13 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "feed-diversity-arbiter"
+version = "0.1.0"
+description = "Short-video feed reranker with IPS debiasing, log-sum-exp CTR/watchtime scoring, half-life viral decay, rolling author caps, sliding-window MMR, and cold-creator slot allocation."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+feed-arbiter = "feed_diversity_arbiter.cli:main"

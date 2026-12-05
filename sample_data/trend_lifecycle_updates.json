@@ -1,0 +1,41 @@
+{
+  "updated_ts": 1764828000.0,
+  "topics": [
+    {
+      "topic_id": "topic_night_market_2026",
+      "label": "Night Market Wok Skills",
+      "publish_ts": 1764820800.0,
+      "expire_ts": 1764835200.0,
+      "half_life_sec": 3600.0,
+      "peak_boost": 1.50,
+      "heat_velocity": 1.4
+    },
+    {
+      "topic_id": "topic_night_market_wave2",
+      "label": "Night Market Dessert Wave",
+      "publish_ts": 1764835200.0,
+      "expire_ts": 1764849600.0,
+      "half_life_sec": 3600.0,
+      "peak_boost": 1.44,
+      "heat_velocity": 0.9
+    },
+    {
+      "topic_id": "topic_foldable_chip",
+      "label": "Foldable SoC Thermal Test",
+      "publish_ts": 1764824400.0,
+      "expire_ts": 1764842400.0,
+      "half_life_sec": 5400.0,
+      "peak_boost": 1.40,
+      "heat_velocity": 0.7
+    },
+    {
+      "topic_id": "topic_winter_camping",
+      "label": "Snow Stove Minimalist Camp",
+      "publish_ts": 1764827400.0,
+      "expire_ts": 1764845400.0,
+      "half_life_sec": 4500.0,
+      "peak_boost": 1.52,
+      "heat_velocity": 1.8
+    }
+  ]
+}

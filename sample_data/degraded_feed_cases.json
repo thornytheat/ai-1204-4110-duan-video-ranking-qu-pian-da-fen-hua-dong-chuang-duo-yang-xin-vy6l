@@ -1,0 +1,146 @@
+{
+  "request_ts": 1764828000.0,
+  "extreme_logits_case": {
+    "user_id": "u_degraded_logits",
+    "slate_size": 4,
+    "candidates": [
+      {
+        "item_id": "ext_pos_500",
+        "author_id": "author_ext_a",
+        "primary_category": "tech_review",
+        "topic_id": "none",
+        "logged_position": 1,
+        "finish_rate": 0.91,
+        "like_rate": 0.14,
+        "share_rate": 0.05,
+        "comment_rate": 0.02,
+        "ctr_logit": 500.0,
+        "watchtime_logit": 500.0,
+        "duration_sec": 60.0,
+        "tags": ["gpu", "bench"],
+        "relevance_label": 3.0
+      },
+      {
+        "item_id": "ext_neg_500",
+        "author_id": "author_ext_b",
+        "primary_category": "travel_vlog",
+        "topic_id": "none",
+        "logged_position": 2,
+        "finish_rate": 0.35,
+        "like_rate": 0.02,
+        "share_rate": 0.005,
+        "comment_rate": 0.002,
+        "ctr_logit": -500.0,
+        "watchtime_logit": -500.0,
+        "duration_sec": 45.0,
+        "tags": ["train", "scenery"],
+        "relevance_label": 1.0
+      },
+      {
+        "item_id": "ext_mixed_750",
+        "author_id": "author_ext_c",
+        "primary_category": "indie_music",
+        "topic_id": "none",
+        "logged_position": 3,
+        "finish_rate": 0.72,
+        "like_rate": 0.09,
+        "share_rate": 0.03,
+        "comment_rate": 0.015,
+        "ctr_logit": 750.0,
+        "watchtime_logit": -750.0,
+        "duration_sec": 40.0,
+        "tags": ["piano", "solo"],
+        "relevance_label": 2.0
+      },
+      {
+        "item_id": "ext_zero",
+        "author_id": "author_ext_d",
+        "primary_category": "craft_diy",
+        "topic_id": "none",
+        "logged_position": 4,
+        "finish_rate": 0.65,
+        "like_rate": 0.07,
+        "share_rate": 0.02,
+        "comment_rate": 0.01,
+        "ctr_logit": 0.0,
+        "watchtime_logit": 0.0,
+        "duration_sec": 35.0,
+        "tags": ["wood", "carving"],
+        "relevance_label": 1.0
+      }
+    ]
+  },
+  "padding_invariance_case": {
+    "valid_items": [
+      {
+        "item_id": "inv_item_1",
+        "author_id": "author_inv_1",
+        "primary_category": "street_food",
+        "topic_id": "none",
+        "ctr_logit": 1.25,
+        "watchtime_logit": 0.85,
+        "debiased_score": 0.78,
+        "duration_sec": 42.0,
+        "is_padding": false
+      },
+      {
+        "item_id": "inv_item_2",
+        "author_id": "author_inv_2",
+        "primary_category": "fitness_drill",
+        "topic_id": "none",
+        "ctr_logit": -0.45,
+        "watchtime_logit": 1.15,
+        "debiased_score": 0.62,
+        "duration_sec": 55.0,
+        "is_padding": false
+      }
+    ],
+    "padding_items": [
+      {
+        "item_id": "pad_slot_1",
+        "author_id": "pad_author",
+        "primary_category": "pad",
+        "topic_id": "none",
+        "ctr_logit": 999.0,
+        "watchtime_logit": 999.0,
+        "debiased_score": 0.99,
+        "duration_sec": 180.0,
+        "is_padding": true
+      },
+      {
+        "item_id": "pad_slot_2",
+        "author_id": "pad_author",
+        "primary_category": "pad",
+        "topic_id": "none",
+        "ctr_logit": -999.0,
+        "watchtime_logit": -999.0,
+        "debiased_score": 0.01,
+        "duration_sec": 10.0,
+        "is_padding": true
+      }
+    ]
+  },
+  "author_spam_dominance_case": {
+    "user_id": "u_degraded_spam",
+    "slate_size": 6,
+    "candidates": [
+      {"item_id": "spam_1", "author_id": "author_spam_king", "primary_category": "street_food", "topic_id": "none", "logged_position": 1, "finish_rate": 0.92, "like_rate": 0.15, "share_rate": 0.05, "comment_rate": 0.03, "ctr_logit": 2.4, "watchtime_logit": 2.1, "duration_sec": 40.0, "tags": ["snack"], "relevance_label": 2.0},
+      {"item_id": "spam_2", "author_id": "author_spam_king", "primary_category": "street_food", "topic_id": "none", "logged_position": 2, "finish_rate": 0.91, "like_rate": 0.14, "share_rate": 0.049, "comment_rate": 0.029, "ctr_logit": 2.3, "watchtime_logit": 2.0, "duration_sec": 40.0, "tags": ["snack"], "relevance_label": 2.0},
+      {"item_id": "spam_3", "author_id": "author_spam_king", "primary_category": "street_food", "topic_id": "none", "logged_position": 3, "finish_rate": 0.90, "like_rate": 0.13, "share_rate": 0.048, "comment_rate": 0.028, "ctr_logit": 2.2, "watchtime_logit": 1.9, "duration_sec": 40.0, "tags": ["snack"], "relevance_label": 2.0},
+      {"item_id": "spam_4", "author_id": "author_spam_king", "primary_category": "street_food", "topic_id": "none", "logged_position": 4, "finish_rate": 0.89, "like_rate": 0.12, "share_rate": 0.047, "comment_rate": 0.027, "ctr_logit": 2.1, "watchtime_logit": 1.8, "duration_sec": 40.0, "tags": ["snack"], "relevance_label": 2.0},
+      {"item_id": "div_1", "author_id": "author_div_a", "primary_category": "tech_review", "topic_id": "none", "logged_position": 5, "finish_rate": 0.72, "like_rate": 0.09, "share_rate": 0.03, "comment_rate": 0.015, "ctr_logit": 0.8, "watchtime_logit": 0.9, "duration_sec": 55.0, "tags": ["chip"], "relevance_label": 2.0},
+      {"item_id": "div_2", "author_id": "author_div_b", "primary_category": "indie_music", "topic_id": "none", "logged_position": 6, "finish_rate": 0.70, "like_rate": 0.08, "share_rate": 0.025, "comment_rate": 0.012, "ctr_logit": 0.7, "watchtime_logit": 0.85, "duration_sec": 50.0, "tags": ["drum"], "relevance_label": 2.0},
+      {"item_id": "div_3", "author_id": "author_div_c", "primary_category": "travel_vlog", "topic_id": "none", "logged_position": 7, "finish_rate": 0.68, "like_rate": 0.075, "share_rate": 0.022, "comment_rate": 0.011, "ctr_logit": 0.6, "watchtime_logit": 0.80, "duration_sec": 60.0, "tags": ["lake"], "relevance_label": 1.0},
+      {"item_id": "div_4", "author_id": "author_div_d", "primary_category": "craft_diy", "topic_id": "none", "logged_position": 8, "finish_rate": 0.67, "like_rate": 0.07, "share_rate": 0.02, "comment_rate": 0.01, "ctr_logit": 0.5, "watchtime_logit": 0.75, "duration_sec": 45.0, "tags": ["clay"], "is_cold_creator": true, "creator_tier": "new_rising", "relevance_label": 1.0}
+    ]
+  },
+  "zero_positive_bucket_case": {
+    "user_id": "u_degraded_zero_rel",
+    "slate_size": 4,
+    "candidates": [
+      {"item_id": "zp_1", "author_id": "author_zp_1", "primary_category": "street_food", "topic_id": "none", "logged_position": 1, "finish_rate": 0.50, "like_rate": 0.04, "share_rate": 0.01, "comment_rate": 0.005, "ctr_logit": 0.2, "watchtime_logit": 0.1, "duration_sec": 30.0, "tags": ["soup"], "relevance_label": 0.0},
+      {"item_id": "zp_2", "author_id": "author_zp_2", "primary_category": "tech_review", "topic_id": "none", "logged_position": 2, "finish_rate": 0.48, "like_rate": 0.03, "share_rate": 0.009, "comment_rate": 0.004, "ctr_logit": 0.1, "watchtime_logit": 0.0, "duration_sec": 35.0, "tags": ["cable"], "relevance_label": 0.0},
+      {"item_id": "zp_3", "author_id": "author_zp_3", "primary_category": "fitness_drill", "topic_id": "none", "logged_position": 3, "finish_rate": 0.45, "like_rate": 0.02, "share_rate": 0.008, "comment_rate": 0.003, "ctr_logit": -0.1, "watchtime_logit": -0.2, "duration_sec": 40.0, "tags": ["plank"], "relevance_label": 0.0}
+    ]
+  }
+}
