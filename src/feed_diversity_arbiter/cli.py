@@ -12,6 +12,7 @@ from typing import Any, Sequence
 
 from .core import ArbiterError, default_config_path
 from .ctr_watchtime_scorer.contracts import MultiObjectiveInput
+from .exposure_recycle.contracts import ExposureRecycleRequest
 from .feed_slate_recorder.contracts import SlateRerankRequest
 from .feed_slate_recorder.service import FeedSlateRecorderService
 
@@ -222,6 +223,37 @@ def _run_history(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def _run_recycle(args: argparse.Namespace) -> dict[str, Any]:
+    svc = _build_service(args.db_path, args.config_path)
+    if args.input:
+        payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        recycle_id = str(payload["recycle_id"]).strip()
+        slate_id = str(payload["slate_id"]).strip()
+        item_ids = tuple(str(v) for v in payload.get("item_ids", [])) if payload.get("item_ids") else ()
+        note = payload.get("note")
+    else:
+        recycle_id = args.recycle_id
+        slate_id = args.slate_id
+        item_ids = tuple(args.item_id or ())
+        note = args.note
+    request = ExposureRecycleRequest(
+        recycle_id=recycle_id,
+        slate_id=slate_id,
+        item_ids=item_ids,
+        note=note,
+    )
+    return svc.recycle_exposures(request).to_dict()
+
+
+def _run_recycle_history(args: argparse.Namespace) -> dict[str, Any]:
+    svc = _build_service(args.db_path, args.config_path)
+    orders = svc.list_recycle_orders(slate_id=args.slate_id, limit=args.limit)
+    return {
+        "count": len(orders),
+        "recycle_orders": [row.to_dict() for row in orders],
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="feed_diversity_arbiter",
@@ -244,6 +276,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_hist = sub.add_parser("history", help="List persisted slates from SQLite WAL")
     p_hist.add_argument("--user-id", default=None, help="Filter by user_id")
     p_hist.add_argument("--limit", type=int, default=20, help="Maximum records to return")
+
+    p_recycle = sub.add_parser(
+        "recycle",
+        help="M8 recycle invalid exposures of a historical slate (idempotent by recycle_id)",
+    )
+    p_recycle.add_argument("--input", default=None, help="JSON file with recycle_id, slate_id, optional item_ids")
+    p_recycle.add_argument("--recycle-id", default=None, help="Unique risk-control recycle order id")
+    p_recycle.add_argument("--slate-id", default=None, help="Historical recommendation slate id")
+    p_recycle.add_argument(
+        "--item-id",
+        action="append",
+        default=None,
+        help="Targeted item_id; repeatable. Omit to let the system recycle the whole slate",
+    )
+    p_recycle.add_argument("--note", default=None, help="Optional risk-control note")
+
+    p_rhist = sub.add_parser("recycle-history", help="List M8 recycle orders from SQLite WAL")
+    p_rhist.add_argument("--slate-id", default=None, help="Filter by slate_id")
+    p_rhist.add_argument("--limit", type=int, default=20, help="Maximum records to return")
     return parser
 
 
@@ -256,6 +307,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "rerank": _run_rerank,
         "decay-update": _run_decay_update,
         "history": _run_history,
+        "recycle": _run_recycle,
+        "recycle-history": _run_recycle_history,
     }
     try:
         output = handlers[args.command](args)

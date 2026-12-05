@@ -13,6 +13,7 @@
 - **M5 `category_mmr_rerank`**：滑动窗类目打散 Maximal Marginal Relevance（MMR）重排引擎，并内置空候选池与零正例安全的 `NDCG@K`、`ILAD`、类目熵与基尼系数计算。
 - **M6 `cold_creator_boost`**：基于 `Decimal` 最大余额法（Hamilton 配额）的冷启动创作者保量槽位分配器，保证跨分层整数槽位严格守恒，并将冷启动配额台账持久化至 SQLite WAL。
 - **M7 `feed_slate_recorder`**：端到端重排编排器与终排审计记录器，在输出终排序列时同步更新作者频控、冷启动配额台账、热点状态评估与终排明细表，并支持原子 JSON 快照落盘。
+- **M8 `exposure_recycle`**：风控无效曝光回收器。支持只给推荐单号（系统裁定整单全部仍有效曝光并说明范围）或指定具体条目两种回收单；以软标记方式让已回收曝光立即失效、不再占用作者/话题频控与冷启额度（冷启台账反向冲减），而未确认曝光照常占用；历史推荐单与审计记录保持原样。同一回收单号重试或重复提交只生效一次，下一次推荐按剩余有效曝光重算，并交付含逐条明细的可核对回收结果。
 
 ## 目录结构
 
@@ -35,9 +36,10 @@ src/feed_diversity_arbiter/
   category_mmr_rerank/             # M5 滑动窗类目 MMR 打散与安全指标
   cold_creator_boost/              # M6 冷启动创作者整数槽位守恒分配
   feed_slate_recorder/             # M7 终排编排、状态传播与审计存储
+  exposure_recycle/                # M8 风控无效曝光回收、幂等回收单与逐条台账
   cli.py                           # argparse 命令行入口
   api.py                           # 纯标准库 ThreadingHTTPServer 与路由分发器
-tests/                             # 8 个 unittest 测试文件（每模块独立测试 + 端到端测试）
+tests/                             # 9 个 unittest 测试文件（每模块独立测试 + 端到端测试）
 ```
 
 ## 快速运行（零第三方依赖）
@@ -63,6 +65,15 @@ PYTHONPATH=src python3 -m feed_diversity_arbiter.cli degraded
 PYTHONPATH=src python3 -m feed_diversity_arbiter.cli --db-path data/local.sqlite3 decay-update --input sample_data/trend_lifecycle_updates.json
 PYTHONPATH=src python3 -m feed_diversity_arbiter.cli --db-path data/local.sqlite3 rerank --input sample_data/short_video_candidates.json --snapshot data/latest_slate.json
 PYTHONPATH=src python3 -m feed_diversity_arbiter.cli --db-path data/local.sqlite3 history --limit 10
+
+# M8 风控回收：只给推荐单号 -> 系统裁定整单全部仍有效曝光（重复提交同单号只生效一次）
+PYTHONPATH=src python3 -m feed_diversity_arbiter.cli --db-path data/local.sqlite3 recycle \
+  --recycle-id rc_20261205_001 --slate-id slate_xxx
+# M8 风控回收：回收单指定具体条目（可重复 --item-id）
+PYTHONPATH=src python3 -m feed_diversity_arbiter.cli --db-path data/local.sqlite3 recycle \
+  --recycle-id rc_20261205_002 --slate-id slate_xxx --item-id vid_001 --item-id vid_003
+# 查询回收台账（含逐条回收明细与剩余有效曝光数）
+PYTHONPATH=src python3 -m feed_diversity_arbiter.cli --db-path data/local.sqlite3 recycle-history --slate-id slate_xxx
 ```
 
 ### 3. 启动 HTTP API 服务
@@ -77,4 +88,19 @@ PYTHONPATH=src python3 -m feed_diversity_arbiter.api --host 127.0.0.1 --port 800
 docker compose up --build
 curl -s http://127.0.0.1:18210/healthz
 curl -s http://127.0.0.1:18210/routes
+```
+
+M8 回收接口（同一 `recycle_id` 重复调用只生效一次，重放响应带 `idempotent_replay: true`）：
+
+```bash
+# 只写推荐单号：系统裁定回收该单全部仍有效曝光并在 scope_note 说明范围
+curl -s -X POST http://127.0.0.1:18210/api/recycle \
+  -H 'Content-Type: application/json' \
+  -d '{"recycle_id":"rc_001","slate_id":"slate_xxx"}'
+# 回收单指定具体条目
+curl -s -X POST http://127.0.0.1:18210/api/recycle \
+  -H 'Content-Type: application/json' \
+  -d '{"recycle_id":"rc_002","slate_id":"slate_xxx","item_ids":["vid_001","vid_003"]}'
+# 按回收单号核对结果与逐条台账
+curl -s http://127.0.0.1:18210/api/recycle/rc_001
 ```

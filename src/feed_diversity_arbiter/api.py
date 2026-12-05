@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .core import ArbiterError, FeedValidationError, default_config_path
+from .exposure_recycle.contracts import ExposureRecycleRequest
 from .feed_slate_recorder.contracts import SlateRerankRequest
 from .feed_slate_recorder.service import FeedSlateRecorderService
 
@@ -20,6 +21,8 @@ API_ROUTES: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/trends/update", "summary": "Upsert viral topic half-life windows in SQLite WAL"},
     {"method": "GET", "path": "/api/slates", "summary": "Query persisted feed slate audit history"},
     {"method": "GET", "path": "/api/slates/{slate_id}", "summary": "Fetch full persisted slate detail and items"},
+    {"method": "POST", "path": "/api/recycle", "summary": "M8 recycle invalid exposures of a historical slate (idempotent by recycle_id)"},
+    {"method": "GET", "path": "/api/recycle/{recycle_id}", "summary": "Fetch verifiable M8 recycle order result and ledger"},
 )
 
 
@@ -103,6 +106,24 @@ def dispatch_feed_api(
             if detail is None:
                 return 404, {"error": "SLATE_NOT_FOUND", "message": f"Slate not found: {slate_id}"}
             return 200, detail.to_dict()
+
+        if verb == "POST" and path == "/api/recycle":
+            payload = _decode_json_body(body_bytes)
+            recycle_req = ExposureRecycleRequest.from_payload(payload)
+            result = service.recycle_exposures(recycle_req)
+            return 200, result.to_dict()
+
+        if verb == "GET" and path.startswith("/api/recycle/"):
+            recycle_id = path[len("/api/recycle/") :].strip()
+            if not recycle_id or "/" in recycle_id:
+                return 404, {"error": "NOT_FOUND", "message": f"Unknown route: {path}"}
+            result = service.get_recycle_order(recycle_id)
+            if result is None:
+                return 404, {
+                    "error": "RECYCLE_ORDER_NOT_FOUND",
+                    "message": f"Recycle order not found: {recycle_id}",
+                }
+            return 200, result.to_dict()
 
         return 404, {"error": "NOT_FOUND", "message": f"Unsupported endpoint: {verb} {path}"}
 

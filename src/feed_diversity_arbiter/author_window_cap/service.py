@@ -34,7 +34,11 @@ class AuthorWindowCapService:
         return cls(db=db, config=AuthorCapConfig.from_mapping(section))
 
     def load_window_snapshot(self, user_id: str, *, request_ts: float) -> WindowExposureSnapshot:
-        """Query exposures in half-open lookback [request_ts - lookback_sec, request_ts)."""
+        """Query still-effective exposures in half-open lookback [request_ts - lookback_sec, request_ts).
+
+        Impressions already invalidated by an M8 recycle order (recycle_id IS NOT NULL) are
+        excluded so author/topic frequency caps recompute against remaining valid exposures.
+        """
         if not user_id or not user_id.strip():
             raise FeedValidationError("user_id must be non-empty")
         window_start = request_ts - self.config.lookback_sec
@@ -48,6 +52,7 @@ class AuthorWindowCapService:
                 SELECT author_id, topic_id
                 FROM author_impressions
                 WHERE user_id = ? AND served_ts >= ? AND served_ts < ?
+                    AND recycle_id IS NULL
                 """,
                 (user_id, window_start, request_ts),
             ).fetchall()
@@ -113,8 +118,8 @@ class AuthorWindowCapService:
             conn.executemany(
                 """
                 INSERT INTO author_impressions (
-                    user_id, author_id, topic_id, item_id, slot_index, served_ts
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    user_id, author_id, topic_id, item_id, slot_index, served_ts, slate_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -124,6 +129,7 @@ class AuthorWindowCapService:
                         rec.item_id,
                         rec.slot_index,
                         rec.served_ts,
+                        rec.slate_id,
                     )
                     for rec in records
                 ],

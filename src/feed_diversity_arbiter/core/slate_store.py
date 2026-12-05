@@ -58,6 +58,27 @@ class PersistenceConflictError(ArbiterError):
     http_status = 409
 
 
+class SlateNotFoundError(ArbiterError):
+    """Raised when a recycle request targets a slate_id absent from history."""
+
+    error_code = "SLATE_NOT_FOUND"
+    http_status = 404
+
+
+class RecycleOrderNotFoundError(ArbiterError):
+    """Raised when a recycle order id has never been registered."""
+
+    error_code = "RECYCLE_ORDER_NOT_FOUND"
+    http_status = 404
+
+
+class RecycleTargetNotFoundError(ArbiterError):
+    """Raised when targeted item_ids cannot be resolved to slate exposures."""
+
+    error_code = "RECYCLE_TARGET_NOT_FOUND"
+    http_status = 404
+
+
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS viral_topics (
     topic_id TEXT PRIMARY KEY,
@@ -79,7 +100,10 @@ CREATE TABLE IF NOT EXISTS author_impressions (
     topic_id TEXT NOT NULL,
     item_id TEXT NOT NULL,
     slot_index INTEGER NOT NULL,
-    served_ts REAL NOT NULL
+    served_ts REAL NOT NULL,
+    slate_id TEXT,
+    recycle_id TEXT,
+    recycled_ts REAL
 );
 
 CREATE INDEX IF NOT EXISTS idx_author_impressions_user_ts
@@ -131,6 +155,43 @@ CREATE TABLE IF NOT EXISTS slate_items (
     PRIMARY KEY (slate_id, rank_pos),
     FOREIGN KEY (slate_id) REFERENCES feed_slates (slate_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS exposure_recycle_orders (
+    recycle_id TEXT PRIMARY KEY,
+    slate_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    scope_mode TEXT NOT NULL CHECK (scope_mode IN ('full_slate', 'targeted_items')),
+    requested_item_ids TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('applied', 'no_effective_exposures')),
+    recycled_exposure_count INTEGER NOT NULL,
+    cold_quota_released_count INTEGER NOT NULL,
+    scope_rule TEXT NOT NULL,
+    scope_note TEXT NOT NULL,
+    created_ts REAL NOT NULL,
+    applied_ts REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_exposure_recycle_orders_slate
+    ON exposure_recycle_orders (slate_id, created_ts);
+
+CREATE TABLE IF NOT EXISTS exposure_recycle_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recycle_id TEXT NOT NULL,
+    slate_id TEXT NOT NULL,
+    impression_id INTEGER NOT NULL UNIQUE,
+    user_id TEXT NOT NULL,
+    author_id TEXT NOT NULL,
+    topic_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    slot_index INTEGER NOT NULL,
+    served_ts REAL NOT NULL,
+    is_cold_creator INTEGER NOT NULL DEFAULT 0,
+    created_ts REAL NOT NULL,
+    FOREIGN KEY (recycle_id) REFERENCES exposure_recycle_orders (recycle_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_exposure_recycle_ledger_recycle
+    ON exposure_recycle_ledger (recycle_id);
 """
 
 
@@ -154,6 +215,25 @@ class SlateDatabase:
     def _initialize_schema(self) -> None:
         with self.transaction() as conn:
             conn.executescript(SCHEMA_SQL)
+            self._migrate_author_impressions(conn)
+
+    @staticmethod
+    def _migrate_author_impressions(conn: sqlite3.Connection) -> None:
+        """Idempotently add M8 recycle markers to legacy author_impressions tables."""
+        existing = {str(row["name"]) for row in conn.execute("PRAGMA table_info(author_impressions);")}
+        if "slate_id" not in existing:
+            conn.execute("ALTER TABLE author_impressions ADD COLUMN slate_id TEXT;")
+        if "recycle_id" not in existing:
+            conn.execute("ALTER TABLE author_impressions ADD COLUMN recycle_id TEXT;")
+        if "recycled_ts" not in existing:
+            conn.execute("ALTER TABLE author_impressions ADD COLUMN recycled_ts REAL;")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_author_impressions_slate ON author_impressions (slate_id);"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_author_impressions_recycle "
+            "ON author_impressions (recycle_id) WHERE recycle_id IS NOT NULL;"
+        )
 
     def journal_mode(self) -> str:
         with self.connect() as conn:

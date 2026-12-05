@@ -111,6 +111,75 @@ class TestEndToEndArbiter(unittest.TestCase):
         self.assertEqual(st_det, 200)
         self.assertEqual(body_det["summary"]["slate_id"], slate_id)
 
+    def test_dispatch_feed_api_recycle_lifecycle_and_idempotency(self) -> None:
+        """M8 /api/recycle reclaims exposures, replays idempotently, and exposes verifiable ledger."""
+        cand_bytes = (_repo_root() / "sample_data" / "short_video_candidates.json").read_bytes()
+        st_rr, body_rr = dispatch_feed_api(self.service, "POST", "/api/rerank", cand_bytes)
+        self.assertEqual(st_rr, 200)
+        slate_id = body_rr["slate_id"]
+
+        recycle_payload = json.dumps({"recycle_id": "rc_e2e_1", "slate_id": slate_id}).encode()
+        st_first, first = dispatch_feed_api(self.service, "POST", "/api/recycle", recycle_payload)
+        self.assertEqual(st_first, 200)
+        self.assertEqual(first["scope_mode"], "full_slate")
+        self.assertEqual(first["recycled_exposure_count"], 10)
+        self.assertFalse(first["idempotent_replay"])
+        self.assertEqual(first["remaining_effective_exposure_count"], 0)
+        self.assertEqual(len(first["recycled_exposures"]), 10)
+
+        # Duplicate submission of the same recycle order applies exactly once.
+        st_replay, replay = dispatch_feed_api(self.service, "POST", "/api/recycle", recycle_payload)
+        self.assertEqual(st_replay, 200)
+        self.assertTrue(replay["idempotent_replay"])
+        self.assertEqual(replay["recycled_exposure_count"], 10)
+
+        st_get, got = dispatch_feed_api(self.service, "GET", "/api/recycle/rc_e2e_1")
+        self.assertEqual(st_get, 200)
+        self.assertEqual(got["recycle_id"], "rc_e2e_1")
+        self.assertEqual(len(got["recycled_exposures"]), 10)
+
+        st_miss, miss = dispatch_feed_api(self.service, "GET", "/api/recycle/unknown_order")
+        self.assertEqual(st_miss, 404)
+        self.assertEqual(miss["error"], "RECYCLE_ORDER_NOT_FOUND")
+
+        # Historical slate record stays intact after recycle.
+        st_hist, hist = dispatch_feed_api(self.service, "GET", f"/api/slates/{slate_id}")
+        self.assertEqual(st_hist, 200)
+        self.assertEqual(len(hist["items"]), 10)
+
+    def test_dispatch_feed_api_recycle_targeted_and_error_codes(self) -> None:
+        """M8 targeted recycle and structured 4xx errors for unknown slate / item / bad payload."""
+        cand_bytes = (_repo_root() / "sample_data" / "short_video_candidates.json").read_bytes()
+        _, body_rr = dispatch_feed_api(self.service, "POST", "/api/rerank", cand_bytes)
+        slate_id = body_rr["slate_id"]
+        target_item = body_rr["entries"][0]["item_id"]
+
+        targeted = json.dumps(
+            {"recycle_id": "rc_e2e_2", "slate_id": slate_id, "item_ids": [target_item]}
+        ).encode()
+        st_t, body_t = dispatch_feed_api(self.service, "POST", "/api/recycle", targeted)
+        self.assertEqual(st_t, 200)
+        self.assertEqual(body_t["scope_mode"], "targeted_items")
+        self.assertEqual(body_t["recycled_exposure_count"], 1)
+        self.assertEqual(body_t["remaining_effective_exposure_count"], 9)
+
+        bad_slate = json.dumps({"recycle_id": "rc_e2e_3", "slate_id": "slate_missing"}).encode()
+        st_s, body_s = dispatch_feed_api(self.service, "POST", "/api/recycle", bad_slate)
+        self.assertEqual(st_s, 404)
+        self.assertEqual(body_s["error"], "SLATE_NOT_FOUND")
+
+        bad_item = json.dumps(
+            {"recycle_id": "rc_e2e_4", "slate_id": slate_id, "item_ids": ["vid_missing"]}
+        ).encode()
+        st_i, body_i = dispatch_feed_api(self.service, "POST", "/api/recycle", bad_item)
+        self.assertEqual(st_i, 404)
+        self.assertEqual(body_i["error"], "RECYCLE_TARGET_NOT_FOUND")
+
+        bad_req = json.dumps({"slate_id": slate_id}).encode()
+        st_b, body_b = dispatch_feed_api(self.service, "POST", "/api/recycle", bad_req)
+        self.assertEqual(st_b, 400)
+        self.assertEqual(body_b["error"], "FEED_VALIDATION_ERROR")
+
     def test_dispatch_feed_api_error_handling(self) -> None:
         """Malformed JSON, unknown routes, and missing slates return structured 4xx JSON."""
         st_bad, _ = dispatch_feed_api(self.service, "POST", "/api/rerank", b"{bad-json")

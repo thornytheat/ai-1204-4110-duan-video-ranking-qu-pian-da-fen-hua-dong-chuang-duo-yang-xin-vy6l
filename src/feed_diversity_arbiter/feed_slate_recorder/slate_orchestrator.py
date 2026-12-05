@@ -242,6 +242,13 @@ def execute_rerank_pipeline(
         [e.topic_id for e in final_entries],
     )
 
+    # Resolve slate_id before state propagation so M4 impression rows carry their provenance key.
+    slate_id = request.slate_id or _generate_slate_id(
+        request.user_id,
+        request.request_ts,
+        [e.item_id for e in final_entries],
+    )
+
     # Propagate state back to M4 and M6 in SQLite WAL when persist_state=True
     impressions_written = 0
     cold_grants_written = 0
@@ -254,6 +261,7 @@ def execute_rerank_pipeline(
                 item_id=entry.item_id,
                 slot_index=entry.rank_pos,
                 served_ts=request.request_ts,
+                slate_id=slate_id,
             )
             for entry in final_entries
         ]
@@ -281,12 +289,6 @@ def execute_rerank_pipeline(
             user_segment=request.user_segment,
             grant_ts=request.request_ts,
         )
-
-    slate_id = request.slate_id or _generate_slate_id(
-        request.user_id,
-        request.request_ts,
-        [e.item_id for e in final_entries],
-    )
 
     report = SlateAuditReport(
         slate_id=slate_id,

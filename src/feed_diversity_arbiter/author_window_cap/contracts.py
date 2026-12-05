@@ -39,6 +39,7 @@ class ExposureRecord:
     item_id: str
     slot_index: int
     served_ts: float
+    slate_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -48,6 +49,7 @@ class ExposureRecord:
             "item_id": self.item_id,
             "slot_index": self.slot_index,
             "served_ts": self.served_ts,
+            "slate_id": self.slate_id,
         }
 
 

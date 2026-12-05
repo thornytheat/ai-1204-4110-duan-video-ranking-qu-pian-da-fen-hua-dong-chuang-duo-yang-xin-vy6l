@@ -13,6 +13,8 @@ from ..category_mmr_rerank.service import CategoryMmrRerankService
 from ..cold_creator_boost.service import ColdCreatorBoostService
 from ..core import SlateDatabase, load_rerank_config, write_atomic_json
 from ..ctr_watchtime_scorer.service import CtrWatchtimeScorerService
+from ..exposure_recycle.contracts import ExposureRecycleRequest, ExposureRecycleResult
+from ..exposure_recycle.service import ExposureRecycleService
 from ..ips_bias_corrector.service import IpsBiasCorrectorService
 from ..viral_decay_clock.contracts import TopicUpdateSummary
 from ..viral_decay_clock.service import ViralDecayClockService
@@ -45,6 +47,7 @@ class FeedSlateRecorderService:
             author_cap_service=self.author_cap_service,
         )
         self.cold_boost_service = ColdCreatorBoostService.from_config_dict(self.db, self.config)
+        self.recycle_service = ExposureRecycleService(self.db)
 
     @classmethod
     def from_paths(
@@ -275,3 +278,24 @@ class FeedSlateRecorderService:
         )
         audit_payload = json.loads(str(row["payload_json"]))
         return SlateDetailRecord(summary=summary, items=items, audit_payload=audit_payload)
+
+    def recycle_exposures(self, request: ExposureRecycleRequest) -> ExposureRecycleResult:
+        """M8: invalidate ineffective exposures of a historical slate (idempotent per order)."""
+        return self.recycle_service.recycle(request)
+
+    def get_recycle_order(self, recycle_id: str) -> ExposureRecycleResult | None:
+        """Fetch a verifiable recycle order result, or None when the order is unknown."""
+        from ..core import RecycleOrderNotFoundError
+
+        try:
+            return self.recycle_service.get_recycle_order(recycle_id)
+        except RecycleOrderNotFoundError:
+            return None
+
+    def list_recycle_orders(
+        self,
+        *,
+        slate_id: str | None = None,
+        limit: int = 20,
+    ) -> list[ExposureRecycleResult]:
+        return self.recycle_service.list_recycle_orders(slate_id=slate_id, limit=limit)
